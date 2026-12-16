@@ -49,6 +49,7 @@ class Settings:
         self.update_info_path = f'{self.htdocs_path}/{self.device_codename}.json'
         self.final_ota_path = f'{self.htdocs_path}/ota.zip'
         self.csig_path = f'{self.final_ota_path}.csig'
+        self.source_url_path = f'{self.htdocs_path}/source_url.txt'
 
         # GitHub repo details
         self.custotatool_gh_repo = 'chenxiaolong/Custota'
@@ -139,8 +140,8 @@ def set_file_executable(file_path):
     logging.debug(f"Setting file \"{file_path}\" to executable...")
     os.chmod(file_path, 0o755)
 
-# Download the latest OTA
-def fetch_and_download_latest_ota(settings: Settings):
+# Find the URL of the latest OTA
+def find_latest_ota_url(settings: Settings):
     url = 'https://grapheneos.org/releases'
     pattern = rf'https://releases.grapheneos.org/{settings.device_codename}-ota_update-20\d{{8}}\.zip'
 
@@ -154,12 +155,22 @@ def fetch_and_download_latest_ota(settings: Settings):
     if not matches:
         raise OTAException("No OTA URL found")
 
-    latest_ota_url = matches[0]
-    logging.info(f"Found latest OTA URL: {latest_ota_url}")
+    settings.latest_ota_url = matches[0]
+    logging.info(f"Found latest OTA URL: {settings.latest_ota_url}")
+
+def is_already_built(settings: Settings):
+    try:
+        with open(settings.source_url_path) as f:
+            return f.read().strip() == settings.latest_ota_url
+    except FileNotFoundError:
+        return False
+
+# Download the latest OTA
+def download_latest_ota(settings: Settings):
     logging.info(f"Downloading the latest OTA to {settings.factory_ota_path}...")
 
     # Stream the latest OTA to disk
-    response = requests.get(latest_ota_url, stream=True)
+    response = requests.get(settings.latest_ota_url, stream=True)
 
     if response.status_code != 200:
         raise Exception(f"Failed to download the OTA, status code: {response.status_code}")
@@ -228,6 +239,11 @@ def generate_update_info(settings: Settings):
     except Exception as e:
         raise OTAException(f"Failed to generate info JSON file for OTA at {settings.final_ota_path}: {e}")
 
+# Written last, so a failed build is retried on the next run
+def record_source_url(settings: Settings):
+    with open(settings.source_url_path, 'w') as f:
+        f.write(settings.latest_ota_url + '\n')
+
 # Download the latest custota-tool
 def setup_custota_tool(settings: Settings):
     try:
@@ -280,14 +296,19 @@ def main():
     settings = Settings(parse_args())
 
     try:
-        for func in [setup_custota_tool,
+        for func in [find_latest_ota_url,
+                     setup_custota_tool,
                      setup_avbroot_tool,
                      setup_magisk_apk,
-                     fetch_and_download_latest_ota,
+                     download_latest_ota,
                      resign_ota_with_custom_key,
                      generate_csig,
-                     generate_update_info]:
+                     generate_update_info,
+                     record_source_url]:
             func(settings)
+            if func is find_latest_ota_url and is_already_built(settings):
+                logging.info(f"{settings.htdocs_path} is already built from this OTA. Nothing to do.")
+                return
     except OTAException as e:
         logging.error(f"An error occurred on step {func.__name__}: " + str(e))
         sys.exit(1)

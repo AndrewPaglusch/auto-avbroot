@@ -122,6 +122,8 @@ docker run --rm -it \
 
 You'll be prompted for the key passphrase. Set `PASSWORD` in the environment to skip the prompt.
 
+The script records the GrapheneOS OTA it built from in `source_url.txt` in the output directory. If that is still the latest OTA on the next run, the script exits without rebuilding, so it is safe to run on a schedule. Delete `source_url.txt` to force a rebuild.
+
 # Example Docker Compose File
 
 **Put this behind a proxy that terminates TLS!**
