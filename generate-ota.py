@@ -294,6 +294,7 @@ def setup_magisk_apk(settings: Settings):
 # Run the functions
 def main():
     settings = Settings(parse_args())
+    os.makedirs(settings.htdocs_path, exist_ok=True)
 
     try:
         for func in [find_latest_ota_url,
