@@ -59,7 +59,7 @@ class Settings:
         self.avbroot_zip_file_regex = 'avbroot'
 
         self.magiskapk_gh_repo = 'topjohnwu/Magisk'
-        self.magiskapk_asset_regex = 'app-release.apk'
+        self.magiskapk_asset_regex = r'Magisk-.+\.apk'
 
     def _get_password(self):
         password = os.environ.get("PASSWORD")
