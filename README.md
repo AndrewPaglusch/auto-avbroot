@@ -106,6 +106,22 @@ Updated: "htdocs/graphene_husky_ota/husky.json"
 2024-07-12 21:36:30,758 Update info JSON generated.
 ```
 
+# Running in Docker
+
+The `Dockerfile` builds an image with the script as its entrypoint. avbroot and custota-tool are downloaded as x86_64 binaries, so build and run it on x86_64. Mount your keys, a temp directory and your web directory, then pass the same flags as above:
+
+```
+docker build -t auto-avbroot .
+docker run --rm -it \
+  -v ./keys:/app/keys:ro \
+  -v ./temp:/app/temp \
+  -v ./htdocs:/app/htdocs \
+  auto-avbroot \
+  --device-codename husky --magisk-preinit-device sda10 --output-path htdocs/graphene_husky_ota
+```
+
+You'll be prompted for the key passphrase. Set `PASSWORD` in the environment to skip the prompt.
+
 # Example Docker Compose File
 
 **Put this behind a proxy that terminates TLS!**
